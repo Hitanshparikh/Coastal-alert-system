@@ -41,7 +41,7 @@ export interface NotificationResponse {
 
 // Sends notifications via SMS, push notifications, and email.
 export const sendNotification = api<NotificationRequest, NotificationResponse>(
-  { expose: true, method: "POST", path: "/send" },
+  { expose: true, method: "POST", path: "/notifications/send" },
   async (request) => {
     // Store notification record
     const notificationResult = await threatDB.queryRow`
@@ -102,7 +102,7 @@ export const sendNotification = api<NotificationRequest, NotificationResponse>(
         total_recipients: recipients.phone_numbers.length + recipients.device_tokens.length + recipients.emails.length
       };
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Notification sending failed:', error);
       
       await threatDB.exec`

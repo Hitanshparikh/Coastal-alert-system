@@ -33,13 +33,20 @@ const BROWSER = typeof globalThis === "object" && ("window" in globalThis);
  * Client is an API client for the  Encore application.
  */
 export class Client {
+    public readonly analytics: analytics.ServiceClient
+    public readonly custom_alerts: custom_alerts.ServiceClient
+    public readonly escalation: escalation.ServiceClient
     public readonly evacuation: evacuation.ServiceClient
     public readonly notifications: notifications.ServiceClient
+    public readonly photos: photos.ServiceClient
     public readonly predictions: predictions.ServiceClient
     public readonly reports: reports.ServiceClient
     public readonly satellite: satellite.ServiceClient
     public readonly subscribers: subscribers.ServiceClient
+    public readonly testing: testing.ServiceClient
     public readonly threat: threat.ServiceClient
+    public readonly weather: weather.ServiceClient
+    public readonly websocket: websocket.ServiceClient
     private readonly options: ClientOptions
     private readonly target: string
 
@@ -54,13 +61,20 @@ export class Client {
         this.target = target
         this.options = options ?? {}
         const base = new BaseClient(this.target, this.options)
+        this.analytics = new analytics.ServiceClient(base)
+        this.custom_alerts = new custom_alerts.ServiceClient(base)
+        this.escalation = new escalation.ServiceClient(base)
         this.evacuation = new evacuation.ServiceClient(base)
         this.notifications = new notifications.ServiceClient(base)
+        this.photos = new photos.ServiceClient(base)
         this.predictions = new predictions.ServiceClient(base)
         this.reports = new reports.ServiceClient(base)
         this.satellite = new satellite.ServiceClient(base)
         this.subscribers = new subscribers.ServiceClient(base)
+        this.testing = new testing.ServiceClient(base)
         this.threat = new threat.ServiceClient(base)
+        this.weather = new weather.ServiceClient(base)
+        this.websocket = new websocket.ServiceClient(base)
     }
 
     /**
@@ -89,6 +103,115 @@ export interface ClientOptions {
 
     /** Default RequestInit to be used for the client */
     requestInit?: Omit<RequestInit, "headers"> & { headers?: Record<string, string> }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
+import { getThreatAnalytics as api_analytics_get_analytics_getThreatAnalytics } from "~backend/analytics/get_analytics";
+
+export namespace analytics {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.getThreatAnalytics = this.getThreatAnalytics.bind(this)
+        }
+
+        /**
+         * Get comprehensive threat analytics and patterns
+         */
+        public async getThreatAnalytics(params: RequestType<typeof api_analytics_get_analytics_getThreatAnalytics>): Promise<ResponseType<typeof api_analytics_get_analytics_getThreatAnalytics>> {
+            // Convert our params into the objects we need for the request
+            const query = makeRecord<string, string | string[]>({
+                "end_date":   params["end_date"],
+                region:       params.region,
+                "start_date": params["start_date"],
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/threats`, {query, method: "GET", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_analytics_get_analytics_getThreatAnalytics>
+        }
+    }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
+import {
+    getCampaignHistory as api_custom_alerts_send_custom_getCampaignHistory,
+    getSubscribersList as api_custom_alerts_send_custom_getSubscribersList,
+    sendCustomAlert as api_custom_alerts_send_custom_sendCustomAlert
+} from "~backend/custom_alerts/send_custom";
+
+export namespace custom_alerts {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.getCampaignHistory = this.getCampaignHistory.bind(this)
+            this.getSubscribersList = this.getSubscribersList.bind(this)
+            this.sendCustomAlert = this.sendCustomAlert.bind(this)
+        }
+
+        /**
+         * Get campaign history
+         */
+        public async getCampaignHistory(): Promise<ResponseType<typeof api_custom_alerts_send_custom_getCampaignHistory>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/custom-alerts/campaigns`, {method: "GET", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_custom_alerts_send_custom_getCampaignHistory>
+        }
+
+        /**
+         * Get list of subscribers for selection
+         */
+        public async getSubscribersList(): Promise<ResponseType<typeof api_custom_alerts_send_custom_getSubscribersList>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/custom-alerts/subscribers`, {method: "GET", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_custom_alerts_send_custom_getSubscribersList>
+        }
+
+        /**
+         * Send custom alerts to selected subscribers
+         */
+        public async sendCustomAlert(params: RequestType<typeof api_custom_alerts_send_custom_sendCustomAlert>): Promise<ResponseType<typeof api_custom_alerts_send_custom_sendCustomAlert>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/custom-alerts/send`, {method: "POST", body: JSON.stringify(params)})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_custom_alerts_send_custom_sendCustomAlert>
+        }
+    }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
+import { monitorThreatEscalation as api_escalation_monitor_monitorThreatEscalation } from "~backend/escalation/monitor";
+
+export namespace escalation {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.monitorThreatEscalation = this.monitorThreatEscalation.bind(this)
+        }
+
+        /**
+         * Monitor threats for automatic escalation based on time and sensor patterns
+         */
+        public async monitorThreatEscalation(): Promise<ResponseType<typeof api_escalation_monitor_monitorThreatEscalation>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/monitor`, {method: "POST", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_escalation_monitor_monitorThreatEscalation>
+        }
+    }
 }
 
 /**
@@ -137,8 +260,34 @@ export namespace notifications {
          */
         public async sendNotification(params: RequestType<typeof api_notifications_send_notification_sendNotification>): Promise<ResponseType<typeof api_notifications_send_notification_sendNotification>> {
             // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI(`/send`, {method: "POST", body: JSON.stringify(params)})
+            const resp = await this.baseClient.callTypedAPI(`/notifications/send`, {method: "POST", body: JSON.stringify(params)})
             return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_notifications_send_notification_sendNotification>
+        }
+    }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
+import { uploadPhoto as api_photos_upload_uploadPhoto } from "~backend/photos/upload";
+
+export namespace photos {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.uploadPhoto = this.uploadPhoto.bind(this)
+        }
+
+        /**
+         * Upload and analyze photos for community reports
+         */
+        public async uploadPhoto(params: RequestType<typeof api_photos_upload_uploadPhoto>): Promise<ResponseType<typeof api_photos_upload_uploadPhoto>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/upload`, {method: "POST", body: JSON.stringify(params)})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_photos_upload_uploadPhoto>
         }
     }
 }
@@ -286,6 +435,45 @@ export namespace subscribers {
 /**
  * Import the endpoint handlers to derive the types for the client.
  */
+import {
+    getTestHistory as api_testing_test_alerts_getTestHistory,
+    sendTestAlert as api_testing_test_alerts_sendTestAlert
+} from "~backend/testing/test_alerts";
+
+export namespace testing {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.getTestHistory = this.getTestHistory.bind(this)
+            this.sendTestAlert = this.sendTestAlert.bind(this)
+        }
+
+        /**
+         * Get test alert history
+         */
+        public async getTestHistory(): Promise<ResponseType<typeof api_testing_test_alerts_getTestHistory>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/test-alerts/history`, {method: "GET", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_testing_test_alerts_getTestHistory>
+        }
+
+        /**
+         * Send test alerts to verify delivery systems
+         */
+        public async sendTestAlert(params: RequestType<typeof api_testing_test_alerts_sendTestAlert>): Promise<ResponseType<typeof api_testing_test_alerts_sendTestAlert>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/test-alerts/send`, {method: "POST", body: JSON.stringify(params)})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_testing_test_alerts_sendTestAlert>
+        }
+    }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
 import { analyzeThreat as api_threat_analyze_threat_analyzeThreat } from "~backend/threat/analyze_threat";
 import { getDashboardData as api_threat_get_dashboard_data_getDashboardData } from "~backend/threat/get_dashboard_data";
 import { getSensorData as api_threat_get_sensor_data_getSensorData } from "~backend/threat/get_sensor_data";
@@ -356,6 +544,93 @@ export namespace threat {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI(`/simulate`, {method: "POST", body: undefined})
             return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_threat_simulate_data_simulateData>
+        }
+    }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
+import {
+    fetchWeatherData as api_weather_fetch_data_fetchWeatherData,
+    getWeatherHistory as api_weather_fetch_data_getWeatherHistory,
+    syncAllWeatherData as api_weather_fetch_data_syncAllWeatherData
+} from "~backend/weather/fetch_data";
+
+export namespace weather {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.fetchWeatherData = this.fetchWeatherData.bind(this)
+            this.getWeatherHistory = this.getWeatherHistory.bind(this)
+            this.syncAllWeatherData = this.syncAllWeatherData.bind(this)
+        }
+
+        /**
+         * Fetch real-time weather data from OpenWeatherMap API
+         */
+        public async fetchWeatherData(params: RequestType<typeof api_weather_fetch_data_fetchWeatherData>): Promise<ResponseType<typeof api_weather_fetch_data_fetchWeatherData>> {
+            // Convert our params into the objects we need for the request
+            const query = makeRecord<string, string | string[]>({
+                latitude:  String(params.latitude),
+                longitude: String(params.longitude),
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/weather/current`, {query, method: "GET", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_weather_fetch_data_fetchWeatherData>
+        }
+
+        /**
+         * Get historical weather data
+         */
+        public async getWeatherHistory(params: RequestType<typeof api_weather_fetch_data_getWeatherHistory>): Promise<ResponseType<typeof api_weather_fetch_data_getWeatherHistory>> {
+            // Convert our params into the objects we need for the request
+            const query = makeRecord<string, string | string[]>({
+                hours:     params.hours === undefined ? undefined : String(params.hours),
+                latitude:  String(params.latitude),
+                longitude: String(params.longitude),
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/weather/history`, {query, method: "GET", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_weather_fetch_data_getWeatherHistory>
+        }
+
+        /**
+         * Sync weather data for all sensor locations
+         */
+        public async syncAllWeatherData(): Promise<ResponseType<typeof api_weather_fetch_data_syncAllWeatherData>> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI(`/weather/sync`, {method: "POST", body: undefined})
+            return JSON.parse(await resp.text(), dateReviver) as ResponseType<typeof api_weather_fetch_data_syncAllWeatherData>
+        }
+    }
+}
+
+/**
+ * Import the endpoint handlers to derive the types for the client.
+ */
+import { handleWebSocket as api_websocket_handle_connections_handleWebSocket } from "~backend/websocket/handle_connections";
+
+export namespace websocket {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.handleWebSocket = this.handleWebSocket.bind(this)
+        }
+
+        /**
+         * WebSocket handler for real-time updates
+         */
+        public async handleWebSocket(): Promise<StreamInOut<StreamRequest<typeof api_websocket_handle_connections_handleWebSocket>, StreamResponse<typeof api_websocket_handle_connections_handleWebSocket>>> {
+            return await this.baseClient.createStreamInOut(`/ws`)
         }
     }
 }
